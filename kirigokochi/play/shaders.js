@@ -22,17 +22,36 @@ const HAIRP = `
 const int PW=16; vec4 px(int i,int k){ return texelFetch(P,ivec2((i&63)*PW+k,i>>6),0); } vec4 sx(int i,int k){ return texelFetch(Sh,ivec2((i&63)*PW+k,i>>6),0); }
 vec3 at(int i,float s){ s=clamp(s,0.0,14.9999); int k=int(s); return mix(px(i,k).xyz,px(i,k+1).xyz,s-float(k)); }
 `;
+// 巻いた毛の形。C の1つ目: 半径, ω(負なら毛先だけの曲げ -1内 -2外), 始まり, 位相か角度 / 2つ目: 元の長さ, 束の親, つかんだ所(0なら離れている), 横の位置。engine.js の #shape と同じ式
+const CURLP = HAIRP + `
+uniform sampler2D C; uniform vec4 iron; uniform vec3 ironA; uniform float wind; const float WP=1.35;
+vec3 arcAt(int i,float F,float a,out vec3 d){ float s=min(15.0*pow(clamp(a/F,0.0,1.0),1.0/WP),14.9999); int k=int(s); float f=s-float(k); vec3 A=px(i,max(k-1,0)).xyz,B=px(i,k).xyz,D=px(i,k+1).xyz,E=px(i,min(k+2,15)).xyz,g=D-A,h=2.0*A-5.0*B+4.0*D-E,j=3.0*(B-D)+E-A; d=g+f*(2.0*h+f*3.0*j)+1e-5; return B+.5*f*(g+f*(h+f*j)); }
+vec3 shape(int i,float a,out vec3 T){ ivec2 uv=ivec2((i&63)*2,i>>6); vec4 c=texelFetch(C,uv,0),g=texelFetch(C,uv+ivec2(1,0),0); float F=g.x,w=g.z>0.0?wind:0.0,r2=h1(uint(i)+22U); bool bend=c.y<0.0; float amp=bend?0.0:c.x,x=max(a-c.z,0.0)/4.0,k=amp*c.y,ce=sqrt(1.0-min(k*k,.72)),S=smoothstep(0.0,1.0,x),b=a; vec3 d;
+  if(amp>0.0) b-=(1.0-w)*(1.0-ce)*4.0*(x<1.0?x*x*x*(1.0-.5*x):x-.5); if(bend) b=min(b,c.z); vec3 p=arcAt(i,F,b,d); T=normalize(d);
+  if(amp>0.0){ int gi=int(g.y); if(gi!=i){ float gF=texelFetch(C,ivec2((gi&63)*2+1,gi>>6),0).x; vec3 q=arcAt(gi,gF,b,d); float m=mix((.28+.4*sat(amp*1.2))*mix(.6,1.0,h1(uint(i)+2U)),.9,sat(amp*1.1))*S*(1.0-smoothstep(gF*.75,gF,a))*(1.0-w)*(1.0-smoothstep(1.5,4.0,distance(p,q))); p=mix(p,q,m); T=normalize(mix(T,normalize(d),m)); }
+    vec3 n1=normalize(cross(T,vec3(.3,.2,1))+1e-5),n2=cross(T,n1); float rr=amp*S*mix(.8,1.12,r2)*(1.0-w),ph=c.y*a+c.w; p+=(n1*cos(ph)+n2*sin(ph))*rr; T=normalize(T*mix(1.0,ce,S)+(n2*cos(ph)-n1*sin(ph))*rr*c.y); }
+  if(bend&&a>c.z){ vec3 o=normalize(vec3(p.x,0,p.z+2.0)); o=normalize(o-T*dot(o,T)+1e-4); if(c.y>-1.5) o=-o; float rr=c.x*mix(.9,1.15,r2),th=min((a-c.z)/rr,c.w*(1.0-w)),re=a-c.z-th*rr; p+=T*(rr*sin(th)+re*cos(th))+o*(rr*(1.0-cos(th))+re*sin(th)); T=T*cos(th)+o*sin(th); }
+  if(w>0.0){ vec3 X=normalize(cross(ironA,abs(ironA.y)<.9?vec3(0,1,0):vec3(1,0,0))),Y=cross(ironA,X); float e=max(a-g.z,0.0),R=iron.w+.12+.25*h1(uint(i)),th=e/R; vec3 q=iron.xyz+ironA*(g.w+min(e*.1,3.5)-1.0)+(X*cos(th)+Y*sin(th))*R; if(a>=g.z){ p=mix(p,q,w); T=normalize(mix(T,Y*cos(th)-X*sin(th)+ironA*.1,w)+1e-5); } else p+=(q-arcAt(i,F,g.z,d))*pow(a/g.z,3.0)*w; return p; }
+  float want=min(.06+.22*r2,(a-.8)*.3); if(want>0.0) for(int j=0;j<2;j++){ float v=sdf(p); if(v>=want) break; vec2 h=vec2(.5,-.5); p+=normalize(h.xyy*sdf(p+h.xyy)+h.yyx*sdf(p+h.yyx)+h.yxy*sdf(p+h.yxy)+h.xxx*sdf(p+h.xxx)+1e-5)*(want-v); }
+  return p; }
+`;
 const VBACK = `void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.0-1.0; q=p; gl_Position=vec4(p,.9999,1); }`;
 export const SH = {
-hair: [HEAD + HAIRP + `layout(location=0) in float len; layout(location=1) in vec3 col; uniform float seg,wid,bright; flat out vec3 cc; out vec3 vc; out float side;
-void main(){ int i=gl_InstanceID,k=gl_VertexID>>1; float f=float(k)/seg,s=f*len*15.0; vec3 p=at(i,s),t=normalize(at(i,min(s+.5,15.0))-at(i,max(s-.5,0.0))+1e-6); int a=int(min(s,14.999)); vec2 l=mix(sx(i,a).xy,sx(i,a+1).xy,s-float(a));
+hair: [HEAD + HAIRP + `layout(location=0) in float len; layout(location=1) in vec3 col; layout(location=2) in float id; uniform float seg,wid,bright; flat out vec3 cc; out vec3 vc; out float side;
+void main(){ int i=int(id),k=gl_VertexID>>1; float f=float(k)/seg,s=f*len*15.0; vec3 p=at(i,s),t=normalize(at(i,min(s+.5,15.0))-at(i,max(s-.5,0.0))+1e-6); int a=int(min(s,14.999)); vec2 l=mix(sx(i,a).xy,sx(i,a+1).xy,s-float(a));
   vec3 V=cam-p; float pxs=length(V)*screen.z/screen.y,hw=max(wid*mix(.7,1.2,h1(uint(i)+41U)),pxs*.72)*(f>.93?.62:1.0); side=(gl_VertexID&1)==1?1.0:-1.0; vc=hairLit(p,t,col*col,l.x,l.y); cc=vc; gl_Position=vp*vec4(p+normalize(cross(t,V)+1e-6)*side*hw,1); if(len<=0.0) gl_Position=vec4(2,2,2,1); }`,
  HEAD + `in vec3 vc; in float side; out vec4 o; void main(){ o=vec4(vc*(1.0-.12*side*side),1); }`],
-hairS: [HEAD + HAIRP + `layout(location=0) in float len; uniform float seg; void main(){ int i=gl_InstanceID*2,k=gl_VertexID>>1; float s=float(k)/seg*len*15.0; vec3 p=at(i,s),t=normalize(at(i,min(s+.5,15.0))-at(i,max(s-.5,0.0))+1e-6); float sd=(gl_VertexID&1)==1?1.0:-1.0; gl_Position=lightVP*vec4(p+normalize(cross(t,light)+1e-6)*sd*.052,1); }`,
+hairC: [HEAD + CURLP + `layout(location=0) in float len; layout(location=1) in vec3 col; layout(location=2) in float id; uniform float seg,wid,bright; flat out vec3 cc; out vec3 vc; out float side;
+void main(){ int i=int(id),k=gl_VertexID>>1; float f=float(k)/seg,s=15.0*len*pow(f,1.0/WP); vec3 t,p=shape(i,f*pow(max(len,0.0),WP)*texelFetch(C,ivec2((i&63)*2+1,i>>6),0).x,t); int a=int(min(s,14.999)); vec2 l=mix(sx(i,a).xy,sx(i,a+1).xy,s-float(a));
+  vec3 V=cam-p; float pxs=length(V)*screen.z/screen.y,hw=max(wid*mix(.7,1.2,h1(uint(i)+41U)),pxs*.72)*(f>.93?.62:1.0); side=(gl_VertexID&1)==1?1.0:-1.0; vc=hairLit(p,t,col*col,l.x,l.y); cc=vc; gl_Position=vp*vec4(p+normalize(cross(t,V)+1e-6)*side*hw,1); if(len<=0.0) gl_Position=vec4(2,2,2,1); }`,
+ HEAD + `in vec3 vc; in float side; out vec4 o; void main(){ o=vec4(vc*(1.0-.12*side*side),1); }`],
+hairS: [HEAD + HAIRP + `layout(location=0) in float len; layout(location=2) in float id; uniform float seg; void main(){ int i=int(id),k=gl_VertexID>>1; float s=float(k)/seg*len*15.0; vec3 p=at(i,s),t=normalize(at(i,min(s+.5,15.0))-at(i,max(s-.5,0.0))+1e-6); float sd=(gl_VertexID&1)==1?1.0:-1.0; gl_Position=lightVP*vec4(p+normalize(cross(t,light)+1e-6)*sd*.052,1); }`,
+ HEAD + `void main(){}`],
+hairCS: [HEAD + CURLP + `layout(location=0) in float len; layout(location=2) in float id; uniform float seg; void main(){ int i=int(id),k=gl_VertexID>>1; vec3 t,p=shape(i,float(k)/seg*pow(max(len,0.0),WP)*texelFetch(C,ivec2((i&63)*2+1,i>>6),0).x,t); float sd=(gl_VertexID&1)==1?1.0:-1.0; gl_Position=lightVP*vec4(p+normalize(cross(t,light)+1e-6)*sd*.052,1); }`,
  HEAD + `void main(){}`],
 bake: [`#version 300 es
 void main(){ gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.0-1.0,0,1); }`,
- HEAD + `out vec4 o; void main(){ vec3 p=texelFetch(P,ivec2(gl_FragCoord.xy),0).xyz; float z,acc=0.0; vec2 q=smq(p,z); vec2 of[5]=vec2[5](vec2(0),vec2(-.9,-.5),vec2(.5,-.9),vec2(.9,.5),vec2(-.5,.9)); for(int a=0;a<5;a++){ float d=(z-textureLod(SM,q+of[a]*1.6/1024.0,0.0).x)*90.0; acc+=exp(-max(d-.16,0.0)*1.15); }
+ HEAD + CURLP + `out vec4 o; void main(){ ivec2 e=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(P,e,0).xyz,t; int i=e.y*64+e.x/PW; ivec2 uv=ivec2((i&63)*2,i>>6); float F=texelFetch(C,uv+ivec2(1,0),0).x; if(texelFetch(C,uv,0).x>0.0||texelFetch(C,uv+ivec2(1,0),0).z>0.0) p=shape(i,F*pow(float(e.x%PW)/15.0,WP),t); float z,acc=0.0; vec2 q=smq(p,z); vec2 of[5]=vec2[5](vec2(0),vec2(-.9,-.5),vec2(.5,-.9),vec2(.9,.5),vec2(-.5,.9)); for(int a=0;a<5;a++){ float d=(z-textureLod(SM,q+of[a]*1.6/1024.0,0.0).x)*90.0; acc+=exp(-max(d-.16,0.0)*1.15); }
   o=vec4(acc/5.0,mix(.34,1.0,smoothstep(.05,1.9,sdf(p))),0,1); }`],
 mesh: [HEAD + `layout(location=0) in vec3 pos; layout(location=1) in vec3 nrm; layout(location=2) in vec3 rst; layout(location=3) in float rw; layout(location=4) in float scalp; layout(location=5) in float clo; uniform float sc; out vec3 w,n,col; out vec4 m;
 float soft(vec3 p){ float z,acc=0.0; vec2 q=smq(p,z); vec2 d[8]=vec2[8](vec2(.2,0),vec2(-.26,.24),vec2(.04,-.45),vec2(.33,.43),vec2(-.6,-.11),vec2(.56,-.38),vec2(-.19,.71),vec2(-.32,-.73)); for(int i=0;i<8;i++) acc+=exp(-max((z-textureLod(SM,q+d[i]*4.5/1024.0,0.0).x)*90.0-.2,0.0)); return acc/8.0; }
