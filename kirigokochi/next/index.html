@@ -24,6 +24,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #top{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 12px 0;display:flex;gap:8px;justify-content:space-between;pointer-events:none}
 #top>*{pointer-events:auto}
+#tr{display:flex;gap:8px}#un{width:44px;padding:0}#ok{white-space:nowrap}
+@media(max-width:350px){#top{gap:4px}#who{gap:2px!important}#who button{width:38px!important;height:38px!important;min-height:38px;margin-top:3px}#tr{gap:6px}#ok{padding:0 13px}}
 #who{display:flex;gap:6px}#who button{padding:0;width:44px;height:44px;overflow:hidden;border:2px solid transparent}#who button[aria-pressed=true]{border-color:var(--on)}#who img{width:100%;height:100%;object-fit:cover;pointer-events:none}
 #bot{position:fixed;left:0;right:0;bottom:0;padding:0 12px calc(12px + env(safe-area-inset-bottom));pointer-events:none}
 #in{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:8px}#in>*{pointer-events:auto}
@@ -46,17 +48,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 </head>
 <body>
 <canvas id="c" aria-label="hair"></canvas>
-<div id="top"><div id="who" role="group"></div><button id="ok" class="pri" data-t="done"></button></div>
+<div id="top"><div id="who" role="group"></div><div id="tr"><button id="un" data-a="undo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 3.5 8.5 8 13M4 8.5h10a5.5 5.5 0 0 1 0 11H9"/></svg></button><button id="ok" class="pri" data-t="done"></button></div></div>
 <div id="bot"><div id="in">
   <div id="tip" role="status"></div>
   <div id="heat" role="status" hidden><b><i></i></b><span id="hotT"></span></div>
   <div id="ir" hidden><div class="seg" role="group" data-a="iron"><button data-k="kind" data-n="1" data-t="k1"></button><button data-k="kind" data-n="2" data-t="k2"></button><button data-k="kind" data-n="0" data-t="k0"></button><button data-k="kind" data-n="3" data-t="k3"></button></div><div id="ir2"><div class="seg" role="group" data-a="size"><button data-k="mm" data-n="19">19</button><button data-k="mm" data-n="26">26</button><button data-k="mm" data-n="32">32</button><button data-k="mm" data-n="38">38</button><span>mm</span></div><div class="seg" role="group" data-a="pow"><button data-k="pw" data-n="0" data-t="p0"></button><button data-k="pw" data-n="1" data-t="p1"></button><button data-k="pw" data-n="2" data-t="p2"></button></div></div></div>
   <label id="cmr" hidden><span data-t="len"></span><input id="cm" type="range" min="0.3" max="6" step="0.1" value="1.2"><span id="cmv"></span></label>
-  <div class="row"><button data-v="0" data-t="front"></button><button data-v="1.45" data-t="side"></button><button data-v="3.14159" data-t="back"></button><button id="un" data-t="undo"></button></div>
+  <div class="row"><button data-v="0" data-t="front"></button><button data-v="1.45" data-t="side"></button><button data-v="3.14159" data-t="back"></button></div>
   <div class="seg" role="group"><button data-m="cut" data-t="cut"></button><button data-m="comb" data-t="comb"></button><button data-m="clip" data-t="clip"></button><button data-m="iron" data-t="iron"></button><button data-m="turn" data-t="turn"></button></div>
 </div></div>
 <div id="load"><img src="img/icon.png" alt=""><h1 data-t="name"></h1><div id="bar"><i></i></div><p id="msg" data-t="loading"></p><a id="alt" class="btn pri" hidden href="https://apps.apple.com/app/id6853217521" data-t="app"></a></div>
 <div id="done" hidden role="dialog" aria-modal="true"><div class="card"><img id="pic" alt=""><p data-t="hold"></p><div class="row"><button id="share" class="pri" data-t="save"></button></div><div class="row"><button id="again" data-t="again"></button><button id="close" data-t="more"></button></div><a class="app" href="https://apps.apple.com/app/id6853217521" data-t="app"></a></div><div id="ad" hidden><p data-t="adv"></p></div><a id="pv" href="/privacy/" target="_blank" rel="noopener" data-t="priv"></a></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=3ddc9b0d"></script>
 </body>
 </html>

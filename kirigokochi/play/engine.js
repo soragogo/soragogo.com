@@ -1,22 +1,22 @@
 // 描画と、髪を切る・とかす計算。毛の形は1本16点で CPU が持ち、切るときは「根元からどこまで残すか(len)」だけを変える
-import { SH } from './shaders.js';
+import { SH } from './shaders.js?v=3ddc9b0d';
 const CREAM = [0.88, 0.86, 0.84, 0.0], HOT = [0.86, 0.7, 0.58, 1.0]; // アイロンの色(アプリの「はじめの道具」と同じ)
 const PW = 16, TAU = Math.PI * 2, WARP = 1.35; // 点は根元ほど細かい: k番目の点は、根元から (k/15)^WARP の所
 const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export const V3 = { add, sub, dot, cross, norm };
-const h1 = x => { x >>>= 0; x ^= x >>> 16; x = Math.imul(x, 0x7feb352d); x ^= x >>> 15; x = Math.imul(x, 0x846ca68b); x ^= x >>> 16; return (x & 0xffffff) / 16777216; }; // シェーダーの h1 と同じ
+export const h1 = x => { x >>>= 0; x ^= x >>> 16; x = Math.imul(x, 0x7feb352d); x ^= x >>> 15; x = Math.imul(x, 0x846ca68b); x ^= x >>> 16; return (x & 0xffffff) / 16777216; }; // シェーダーの h1 と同じ
 const lerp = (a, b, t) => a + (b - a) * t, smo = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
-async function blob(url, onpart) {
+export async function blob(url, onpart) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   let buf = new Uint8Array(await r.arrayBuffer()); onpart && onpart();
   if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); // サーバーが先に解いて渡すこともある
   const n = new DataView(buf.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + n))), o = {}; let at = 4 + n;
   for (const [k, l] of head) { o[k] = buf.slice(at, at + l); at += l; } return o;
 }
-const i16 = (b, from, n) => { const o = new Int16Array(n); for (let i = 0; i < n; i++) o[i] = b[from + i] | b[from + n + i] << 8; return o; };
-const run = a => { for (let i = 1; i < a.length; i++) a[i] += a[i - 1]; return a; };
+export const i16 = (b, from, n) => { const o = new Int16Array(n); for (let i = 0; i < n; i++) o[i] = b[from + i] | b[from + n + i] << 8; return o; };
+export const run = a => { for (let i = 1; i < a.length; i++) a[i] += a[i - 1]; return a; };
 
 export class Engine {
   constructor(canvas) {

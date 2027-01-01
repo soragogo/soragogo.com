@@ -1,6 +1,6 @@
 // WebGPU 版。髪の動きも陰影も、アプリと同じ計算を GPU で行う(24,000本・1本20点)。CPU は、さわった所を調べるだけ
-import { CS, RS } from './wgsl.js';
-import { V3, blob, i16, run, h1 } from './engine.js';
+import { CS, RS } from './wgsl.js?v=3ddc9b0d';
+import { V3, blob, i16, run, h1 } from './engine.js?v=3ddc9b0d';
 const { add, sub, dot, cross, norm } = V3, CREAM = [0.88, 0.86, 0.84, 0.0], HOT = [0.86, 0.7, 0.58, 1.0], TAU = Math.PI * 2;
 const PN = 20, R = 36, LN = 19, MAXP = 12288, SLOT = 768, SLOTS = 96, KP = 12, SH = 1536, ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export class GPUEngine {

@@ -1,5 +1,5 @@
 // 描画と、髪を切る・とかす計算。毛の形は1本16点で CPU が持ち、切るときは「根元からどこまで残すか(len)」だけを変える
-import { SH } from './shaders.js';
+import { SH } from './shaders.js?v=3ddc9b0d';
 const CREAM = [0.88, 0.86, 0.84, 0.0], HOT = [0.86, 0.7, 0.58, 1.0]; // アイロンの色(アプリの「はじめの道具」と同じ)
 const PW = 16, TAU = Math.PI * 2, WARP = 1.35; // 点は根元ほど細かい: k番目の点は、根元から (k/15)^WARP の所
 const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
