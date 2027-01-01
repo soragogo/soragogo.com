@@ -48,12 +48,12 @@ fn simOne(i:u32){
   var s=S[i]; let b=i*PN; let Ln=s.root.w; let seg=Ln/f32(PN-1u); let dt=U.phys.x; let g=vec3f(0.,-U.phys.y,0.)*dt*dt; let rnd=h1(u32(s.st.w));
   let still=P[b].w; if(still>48.&&U.lod.z<.5&&s.st.x==0&&P[u32(s.st.z)*PN].w>40.){ return; } var mvx=0.;
   var pp=s.root.xyz; P[b]=vec4f(pp,0.); let iron=s.st.x==3; var dp=s.dir.xyz; let ax=U.ironAxis.xyz; let iX=perp(ax); let iY=cross(ax,iX);
-  var arc=0.; var swept=0.; var touched=false; let front=s.root.y>3.5&&s.root.z>select(1.,-.8,s.root.y>7.); let wk=i32(U.toolVel.w); let rl=select(4.,1.2,s.color.w<.5);
+  var arc=0.; var swept=0.; var pull=0.; var touched=false; let front=s.root.y>3.5&&s.root.z>select(1.,-.8,s.root.y>7.); let wk=i32(U.toolVel.w); let rl=select(4.,1.2,s.color.w<.5);
   for(var j=1u;j<PN;j++){ arc+=seg; let len=seg*contraction(s.curl,arc-.5*seg,rl); let x=P[b+j].xyz; var v=(x-Q[b+j].xyz)*U.phys.z; let vl=length(v); if(vl>1.2){ v*=1.2/vl; } var q=x+v+g;
     if(iron&&arc>=s.grip.x){ let a=arc-s.grip.x; let r=U.ironAxis.w+.12+.25*rnd; let th=a/r; let tg=U.tool.xyz+ax*(s.grip.y+min(a*.10,3.5)-1.)+(iX*cos(th)+iY*sin(th))*r; q=mix(x,tg,.14); P[b+j]=vec4f(q,0.); Q[b+j]=vec4f(q,0.); dp=normalize(q-pp+1e-5); pp=q; continue; }
     if(iron){ q=mix(q,U.tool.xyz,.06*pow(arc/s.grip.x,3.)); }
     var cw=0.; if(wk==1||wk==3){ var rc=0.; if(wk==1){ rc=combReach(x); } else { rc=distance(x,U.tool.xyz); } cw=1.-ss(U.tool.w*.45,U.tool.w,rc);
-      if(cw>0.){ touched=true; var mv=U.toolVel.xyz; let nn=sdn(x); mv-=nn*max(dot(mv,nn),0.)*ss(-1.,3.,x.y); let ml=length(mv); if(ml>.6){ mv*=.6/ml; } q=x+g*.6+mv*cw*.95; if(arc<9.&&front&&x.z>1.){ swept=max(swept,cw); }
+      if(cw>0.){ touched=true; var mv=U.toolVel.xyz; let nn=sdn(x); mv-=nn*max(dot(mv,nn),0.)*ss(-1.,3.,x.y); let ml=length(mv); if(ml>.6){ mv*=.6/ml; } q=x+g*.6+mv*cw*.95; if(arc<9.&&front&&x.z>1.){ swept=max(swept,cw); } if(arc<14.){ pull=max(pull,cw); }
         if(wk==3){ let k=.07*cw*min(1.,length(U.toolVel.xyz)*8.); if(s.curl.y<0.){ s.curl.w*=1.-k; } else { s.curl.x*=1.-k; } S[i].curl=s.curl; } }
       else if(touched){ q=x+v*.55+g; } }
     if(s.color.w>5.5){ let bk=ss(-4.5,-1.5,q.z)*ss(20.,13.,arc); if(bk>0.&&!iron){ let n=sdn(pp); var bd=vec3f(s.root.x*.05,.10,-1.); bd=normalize(bd-n*dot(bd,n)+n*select(.03,.16,arc<4.)); q=mix(q,pp+bd*len,.55*bk); } }
@@ -70,7 +70,7 @@ fn simOne(i:u32){
   if(wk!=1){ return; }
   // 前の毛を横へとかすと、流した側にとどまる(4左 5右)。真下へとかすと前へ下りる(1)。後ろへとかすと後ろに流れる(6)
   let tv=U.toolVel.xyz; let tl=length(tv); let side=s.root.z>-4.&&s.root.y>-3.&&s.color.w>.5; let back=tl>.012&&dot(tv/max(tl,1e-5),vec3f(0.,.50,-.866))>.55; let me=u32(s.st.z)==i;
-  if(side&&(back||s.color.w>5.5)){ let near=1.-ss(U.tool.w*.7,U.tool.w*1.25,distance(s.root.xyz,U.tool.xyz)); var fl=s.color.w;
+  if(side&&(back||s.color.w>5.5)){ var near=1.-ss(U.tool.w*.7,U.tool.w*1.25,distance(s.root.xyz,U.tool.xyz)); if(back&&(!front||tv.y>.45*tl)){ near=max(near,pull); } /* 根元に届かなくても、毛の途中を後ろへとかせば流れる */ var fl=s.color.w;
     if(me){ if(back&&near>.15){ fl=6.; } else if(fl>5.5&&!front&&near>.3&&tv.y< -.7*tl&&tl>.012){ fl=select(2.,3.,s.root.x>0.); } } else { let pf=S[s.st.z].color.w; if(pf>5.5){ fl=6.; } else if(fl>5.5){ fl=select(select(2.,3.,s.root.x>0.),pf,front); } }
     if(fl!=s.color.w){ S[i].color.w=fl; s.color.w=fl; }
     if(fl>5.5&&near>0.&&back){ let n=sdn(s.root.xyz); var vd=normalize(vec3f(s.root.x*.05,.1,-1.)); vd=normalize(vd-n*dot(vd,n)); S[i].dir=vec4f(normalize(mix(s.dir.xyz,vd*.80+n*.62,.12)),s.dir.w); } }
